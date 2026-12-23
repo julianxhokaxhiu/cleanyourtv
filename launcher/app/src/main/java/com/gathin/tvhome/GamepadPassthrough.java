@@ -22,7 +22,7 @@ import android.view.InputDevice;
  * window policy changes volume once per press while any service filters keys, and a held volume key never repeats;
  * the services never see the volume keys, so consume_volume_keys cannot repeat them either. The first press steps
  * once, a press or hold within PAUSE_MS repeats as usual, and the remote buttons work again once the pause ends. Off by
- * default (volume_pauses_filter).
+ * default (volume_pauses_filter). When the stock Home redirect receives a Home signal, it ends the pause early.
  *
  * Started only with key_filter on too: with it off the services never filter, and this must not turn filtering back on.
  */
@@ -65,6 +65,12 @@ final class GamepadPassthrough extends BroadcastReceiver implements InputManager
         handler.removeCallbacks(this);
         handler.postDelayed(this, PAUSE_MS);
         set(false);
+    }
+
+    void endVolumePause() {
+        if (!config.volumePausesFilter) return;
+        handler.removeCallbacks(this);
+        run();
     }
 
     /**

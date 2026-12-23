@@ -1,5 +1,7 @@
 package com.gathin.tvhome;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.content.Intent;
 import android.view.KeyEvent;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
@@ -21,6 +23,15 @@ public class HomeKeyServiceTest {
     @Test public void holdingPastTheTimeoutIsALongPress() {
         assertFalse(HomeKeyService.isShortPress(1_000, 1_400, 400));
         assertFalse(HomeKeyService.isShortPress(1_000, 3_000, 400));
+    }
+
+    @Test public void onlyTheHomeDialogSignalTriggersTheRedirect() {
+        assertTrue(HomeKeyService.isHomeSignal(Intent.ACTION_CLOSE_SYSTEM_DIALOGS, "homekey", 0));
+        assertFalse(HomeKeyService.isHomeSignal(Intent.ACTION_CLOSE_SYSTEM_DIALOGS, "recentapps", 0));
+        assertFalse(HomeKeyService.isHomeSignal(Intent.ACTION_CLOSE_SYSTEM_DIALOGS, null, 0));
+        assertFalse(HomeKeyService.isHomeSignal(null, "homekey", 0));
+        assertFalse(HomeKeyService.isHomeSignal(Intent.ACTION_CLOSE_SYSTEM_DIALOGS, "homekey",
+                AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS));
     }
 
     // home_long_press_home with "hold:KEYCODE_HOME:notifications" in app_keys and no tap entry for Home.

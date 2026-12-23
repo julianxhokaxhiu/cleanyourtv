@@ -70,6 +70,7 @@ public class HomeKeyService extends AccessibilityService {
 
     /** Waits for the user to unlock when Android binds this service at boot; null once the config is read. */
     private BroadcastReceiver unlockReceiver;
+    private BroadcastReceiver homeSignalReceiver;
     /** The stock launcher's HOME activities (stock_home_redirect), disabled ones included. */
     private final Set<String> stockHome = new HashSet<>();
     /** Categories a vendor home may declare instead of CATEGORY_HOME; Coocaa OS uses the last two (#1351). */
@@ -155,6 +156,8 @@ public class HomeKeyService extends AccessibilityService {
         RemoteKeys.frontPackage = "";
         RemoteKeys.release(this);
         stopWaitingForUnlock();
+        stopHomeSignalReceiver();
+        handler.removeCallbacks(homeSignalRedirect);
         if (screenOnReceiver != null) unregisterReceiver(screenOnReceiver);
         if (standbyExit != null) {
             try {
@@ -237,6 +240,7 @@ public class HomeKeyService extends AccessibilityService {
                     config.stockHomeRedirect);
             if (!bootHome.isEmpty()) stockHome.add(bootHome);
         }
+        if ((!config.keyFilter || config.volumePausesFilter) && !stockHome.isEmpty()) startHomeSignalReceiver();
         // power_on_home, off by default. Not with boot_to_live_tv, or with Live TV picked as the Open on start app:
         // those open Live TV on purpose at boot.
         String openOnStart = config.openOnStartChoice
@@ -351,6 +355,8 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     public boolean onUnbind(Intent intent) {
         RemoteKeys.release(this);
+        stopHomeSignalReceiver();
+        handler.removeCallbacks(homeSignalRedirect);
         if (repairRecord && !steppingOut) ServiceRepair.disconnected(this, getClass());
         return super.onUnbind(intent);
     }
@@ -405,7 +411,10 @@ public class HomeKeyService extends AccessibilityService {
             otherWindowSinceRedirect = true;
             // Only another app's screen cancels a pending redirect. Panels closing do not: TV Settings sends a
             // window event for its last pane about 100 ms after the stock home is already up.
-            if (!stockHomePackage.equals(window) && isActivity(pkg, cls)) handler.removeCallbacks(stockHomeBack);
+            if (!stockHomePackage.equals(window) && isActivity(pkg, cls)) {
+                handler.removeCallbacks(stockHomeBack);
+                handler.removeCallbacks(homeSignalRedirect);
+            }
         }
     }
 
@@ -595,7 +604,45 @@ public class HomeKeyService extends AccessibilityService {
 
     /** Lets the system see the key, so a long press still does what the firmware gives it. */
     private static final long HOME_KEY_DELAY_MS = 250;
+    private static final long HOME_SIGNAL_DELAY_MS = 30;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable homeSignalRedirect = () -> {
+        if (!MainActivity.inFront) redirectFromStockHome();
+    };
+
+    static boolean isHomeSignal(String action, String reason, int serviceFlags) {
+        return (serviceFlags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) == 0
+                && Intent.ACTION_CLOSE_SYSTEM_DIALOGS.equals(action) && "homekey".equals(reason);
+    }
+
+    // Older Android has no receiver flag; the sender must hold the privileged STATUS_BAR permission.
+    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private void startHomeSignalReceiver() {
+        if (homeSignalReceiver != null) return;
+        homeSignalReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                AccessibilityServiceInfo info = getServiceInfo();
+                if (info == null || !isHomeSignal(intent.getAction(), intent.getStringExtra("reason"), info.flags)) return;
+                if (gamepads != null) gamepads.endVolumePause();
+                handler.removeCallbacks(homeSignalRedirect);
+                handler.postDelayed(homeSignalRedirect, HOME_SIGNAL_DELAY_MS);
+            }
+        };
+        IntentFilter filter = new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(homeSignalReceiver, filter, android.Manifest.permission.STATUS_BAR,
+                    null, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(homeSignalReceiver, filter, android.Manifest.permission.STATUS_BAR, null);
+        }
+    }
+
+    private void stopHomeSignalReceiver() {
+        if (homeSignalReceiver == null) return;
+        unregisterReceiver(homeSignalReceiver);
+        homeSignalReceiver = null;
+    }
 
     /** stock_home_redirect on the Home key: when the stock home is already on screen (it came up at boot, before
      *  Android bound this service), Home brings it up again with no window change, so the redirect above never
