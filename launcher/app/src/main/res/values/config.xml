@@ -18,8 +18,6 @@
 
     <!-- Apps pinned to the dock row at the bottom, in this order. Missing apps are skipped. -->
     <string-array name="dock_apps">
-        <item>com.netflix.ninja</item>
-        <item>com.amazon.amazonvideo.livingroom</item>
         <item>com.google.android.youtube.tv</item>
         <item>in.startv.hotstar</item>
     </string-array>
@@ -32,6 +30,8 @@
     <string-array name="hidden_apps">
         <item>com.mediatek.wwtv.tvcenter</item>
         <item>com.mitv.gallery</item>
+        <item>com.netflix.ninja</item>
+        <item>com.amazon.amazonvideo.livingroom</item>
     </string-array>
 
     <!-- The TV's Live TV / tuner app, offered at the end of the Inputs menu. Leave empty to omit. -->
@@ -148,9 +148,9 @@
          firmware that changes volume once per press while any service filters keys, so a held volume key never
          repeats, and the helpers never see the volume keys (Xiaomi MOEU0, Google TV 14): the first press steps
          once, a press or hold within those 4 s repeats as usual, and the remote buttons below work again once the
-         pause ends. With gamepad_passthrough on too, filtering stays off while a gamepad is connected. A theme can
-         set it ("volume_pauses_filter"). -->
-    <bool name="volume_pauses_filter">false</bool>
+         pause ends. With stock_home_redirect, a Home signal can end the pause early. With gamepad_passthrough on too,
+         filtering stays off while a gamepad is connected. A theme can set it ("volume_pauses_filter"). -->
+    <bool name="volume_pauses_filter">true</bool>
 
     <!-- true: Channel Up/Down do nothing while Home is in front. Unhandled, they open the TV's Live TV app (Sony
          BRAVIA, Android 9: com.sony.dtv.tvx), which is a stray press on a set nobody watches broadcast on. Inside any
@@ -267,7 +267,7 @@
          com.xgimi.xrmservice does, on every one of its remote keys, power included (docs/TROUBLESHOOTING.md).
          Whenever that launcher's home screen comes up anyway, HomeKeyService (HOME_KEY_SERVICE=1) sends the TV
          straight back here. A theme's config.json can set it too. Leave empty to omit. -->
-    <string name="stock_home_redirect" translatable="false"></string>
+    <string name="stock_home_redirect" translatable="false">com.google.android.tvlauncher</string>
 
     <!-- For TVs whose firmware opens the Live TV app (live_tv_package) by itself at every power-on, with no setting
          to change it (Changhong / Homwee boards start com.mediatek.wwtv.tvcenter from its own boot receiver, which
@@ -297,7 +297,7 @@
          half a second instead, and a tap still opens Home unless Home has a tap entry too (Philips TA1, Google TV 14,
          where the helper has to take Home and the held press used to open the dashboard with its audio output tile).
          A theme's config.json can set it too. Off by default. -->
-    <bool name="home_long_press_home">false</bool>
+    <bool name="home_long_press_home">true</bool>
 
     <!-- Show the Solar Hijri (Shamsi) date used in Iran and Afghanistan, e.g. "27 Mehr 1405", above the
          Gregorian date. -->
